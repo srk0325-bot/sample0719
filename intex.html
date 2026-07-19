@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>석성초등학교 급식 정보</title>
+    <style>
+        :root {
+            --primary-color: #4CAF50;
+            --bg-color: #f0f4f8;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-sub: #666666;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .app-container {
+            background-color: var(--card-bg);
+            width: 100%;
+            max-width: 400px;
+            border-radius: 16px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            padding: 30px 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--primary-color);
+        }
+
+        header p {
+            margin: 5px 0 0 0;
+            font-size: 0.9rem;
+            color: var(--text-sub);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input[type="date"] {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input[type="date"]:focus {
+            border-color: var(--primary-color);
+        }
+
+        button {
+            padding: 12px 20px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #43a047;
+        }
+
+        .result-container {
+            min-height: 150px;
+        }
+
+        .meal-card {
+            background-color: #f9fbf9;
+            border: 1px solid #e2ece2;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .meal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        .meal-type {
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: var(--primary-color);
+            margin: 0;
+        }
+
+        .meal-calories {
+            font-size: 0.85rem;
+            color: var(--text-sub);
+            background: #e8f5e9;
+            padding: 4px 8px;
+            border-radius: 20px;
+        }
+
+        .menu-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            line-height: 1.8;
+            font-size: 1rem;
+        }
+
+        .menu-list li {
+            position: relative;
+            padding-left: 15px;
+        }
+
+        .menu-list li::before {
+            content: "•";
+            position: absolute;
+            left: 0;
+            color: var(--primary-color);
+        }
+
+        .allergy-info {
+            font-size: 0.75rem;
+            color: #999;
+            margin-top: 15px;
+            text-align: right;
+        }
+
+        .message {
+            text-align: center;
+            color: var(--text-sub);
+            padding: 30px 0;
+            font-size: 0.95rem;
+        }
+
+        .loading {
+            text-align: center;
+            color: var(--primary-color);
+            padding: 30px 0;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <header>
+            <h1>석성초등학교</h1>
+            <p>오늘의 급식 정보</p>
+        </header>
+
+        <div class="controls">
+            <input type="date" id="datePicker">
+            <button id="searchBtn">조회</button>
+        </div>
+
+        <div id="result" class="result-container">
+            <!-- 급식 정보가 여기에 표시됩니다 -->
+        </div>
+    </div>
+
+    <script>
+        const datePicker = document.getElementById('datePicker');
+        const searchBtn = document.getElementById('searchBtn');
+        const resultContainer = document.getElementById('result');
+
+        // 1. 초기 날짜 설정 (오늘 날짜)
+        const setTodayDate = () => {
+            const today = new Date();
+            // 시간대 차이 방지를 위해 로컬 시간 기준으로 문자열 생성
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            datePicker.value = `${year}-${month}-${day}`;
+        };
+
+        // 2. 급식 데이터 가져오기 API 호출 함수
+        const fetchMealData = async () => {
+            const selectedDate = datePicker.value;
+            
+            if (!selectedDate) {
+                alert("날짜를 선택해주세요.");
+                return;
+            }
+
+            // 'YYYY-MM-DD' 형식을 'YYYYMMDD'로 변환
+            const formattedDate = selectedDate.replace(/-/g, '');
+            
+            // 로딩 상태 표시
+            resultContainer.innerHTML = '<div class="loading">급식 정보를 불러오는 중입니다...</div>';
+
+            // API URL (Type=json을 추가하여 JSON 형태로 받음)
+            const apiUrl = `https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=J10&SD_SCHUL_CODE=7751185&MLSV_YMD=${formattedDate}`;
+
+            try {
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+
+                // 정상적으로 데이터를 받았을 경우 (mealServiceDietInfo 객체가 존재함)
+                if (data.mealServiceDietInfo && data.mealServiceDietInfo[1].row) {
+                    const mealRows = data.mealServiceDietInfo[1].row;
+                    displayMeal(mealRows);
+                } else {
+                    // 주말, 방학 등 급식이 없는 경우
+                    resultContainer.innerHTML = '<div class="message">선택하신 날짜에는 급식 정보가 없습니다. 🍽️</div>';
+                }
+            } catch (error) {
+                console.error("API Error:", error);
+                resultContainer.innerHTML = '<div class="message">정보를 불러오는데 실패했습니다. 네트워크를 확인해주세요. 🥲</div>';
+            }
+        };
+
+        // 3. 화면에 데이터 렌더링
+        const displayMeal = (mealRows) => {
+            let htmlContent = '';
+
+            mealRows.forEach(meal => {
+                // API 데이터의 DDISH_NM(메뉴)는 메뉴마다 <br/> 태그로 구분되어 있음
+                // 이를 <li> 태그로 변환하여 리스트 형태로 만듦
+                const menuItems = meal.DDISH_NM.split('<br/>').map(item => `<li>${item.trim()}</li>`).join('');
+
+                htmlContent += `
+                    <div class="meal-card">
+                        <div class="meal-header">
+                            <h2 class="meal-type">${meal.MMEAL_SC_NM}</h2>
+                            <span class="meal-calories">${meal.CAL_INFO}</span>
+                        </div>
+                        <ul class="menu-list">
+                            ${menuItems}
+                        </ul>
+                    </div>
+                `;
+            });
+
+            htmlContent += `<div class="allergy-info">* 괄호 안의 숫자는 알레르기 유발물질 정보입니다.</div>`;
+            resultContainer.innerHTML = htmlContent;
+        };
+
+        // 4. 이벤트 리스너 등록
+        searchBtn.addEventListener('click', fetchMealData);
+        // 날짜를 변경하면 버튼을 누르지 않아도 바로 조회되도록 편의성 추가
+        datePicker.addEventListener('change', fetchMealData);
+
+        // 앱 실행 시 초기화
+        setTodayDate();
+        fetchMealData();
+    </script>
+</body>
+</html>
